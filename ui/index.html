@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>PDF Image Extractor</title>
+    <title>Document Image Extractor</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -16,7 +16,7 @@
             <rect x="8" y="12" width="8" height="6" rx="1" />
             <circle cx="10.5" cy="14.5" r="0.75" fill="currentColor" stroke="none" />
           </svg>
-          <h1>PDF Image Extractor</h1>
+          <h1>Document Image Extractor</h1>
         </div>
 
         <div class="topbar-actions">
@@ -25,7 +25,7 @@
               <path d="M10 3v10m0-10L6.5 6.5M10 3l3.5 3.5" />
               <path d="M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2" />
             </svg>
-            Select PDFs
+            Select Files
           </button>
           <button id="openFolderBtn" class="btn btn-secondary" type="button" disabled>
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -37,21 +37,28 @@
       </header>
 
       <section class="controls-bar" aria-label="Extraction settings and drop target">
-        <div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="Drop PDF files here or click to select">
+        <div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="Drop PDF, DOCX, or PPTX files here or click to select">
           <svg class="drop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
             <polyline points="17 8 12 3 7 8" />
             <line x1="12" y1="3" x2="12" y2="15" />
           </svg>
           <div class="drop-copy">
-            <strong>Drop one or more PDF files here</strong>
-            <span>Embedded images are extracted at original resolution with alpha masks preserved.</span>
+            <strong>Drop PDF, DOCX, or PPTX files here</strong>
+            <span>Extracts embedded images, converts EMF/WMF vectors, and renders Word shapes to PNG.</span>
           </div>
+        </div>
+
+        <div class="options-row">
+          <label class="checkbox-label" for="extractShapesToggle">
+            <input id="extractShapesToggle" type="checkbox" checked />
+            <span>Render Word shapes (.docx) to PNG</span>
+          </label>
         </div>
 
         <div class="output-row">
           <span class="output-label">Output folder</span>
-          <code id="outputPathText" class="output-path" title="Auto: creates a folder next to each PDF">Auto (folder next to each PDF)</code>
+          <code id="outputPathText" class="output-path" title="Auto: creates a folder next to each file">Auto (folder next to each file)</code>
           <div class="output-buttons">
             <button id="chooseOutputBtn" class="btn btn-ghost btn-sm" type="button">Choose…</button>
             <button id="resetOutputBtn" class="btn btn-ghost btn-sm" type="button" hidden>Reset</button>
@@ -80,13 +87,13 @@
         <section id="panelGrid" class="panel" role="tabpanel" aria-labelledby="tabGrid">
           <div id="emptyState" class="empty-state">
             <p class="empty-title">No images extracted yet</p>
-            <p class="empty-hint">Drop a PDF above or click <strong>Select PDFs</strong> to begin. Extracted images will appear here for quick preview.</p>
+            <p class="empty-hint">Drop a PDF, DOCX, or PPTX above or click <strong>Select Files</strong> to begin. Extracted images will appear here for quick preview.</p>
           </div>
           <div id="imageGrid" class="image-grid" hidden></div>
         </section>
 
         <section id="panelLog" class="panel" role="tabpanel" aria-labelledby="tabLog" hidden>
-          <pre id="logOutput" class="log-output">Waiting for PDF input…</pre>
+          <pre id="logOutput" class="log-output">Waiting for document input…</pre>
         </section>
       </main>
     </div>

@@ -9,7 +9,11 @@ import webview
 from PIL import Image
 from webview.dom import DOMEventHandler
 
-from extract_images import ExtractedImage, extract_images
+from extract_images import (
+    ExtractedImage,
+    SUPPORTED_EXTENSIONS,
+    extract_document_images,
+)
 
 
 UI_HTML = Path(__file__).resolve().parent / "ui" / "index.html"
@@ -38,6 +42,15 @@ def _make_thumbnail_data_uri(image_path: Path) -> str | None:
         return None
 
 
+def _unit_label_for(path: Path) -> str:
+    ext = path.suffix.lower()
+    if ext == ".pptx":
+        return "Slide"
+    if ext == ".docx":
+        return "Item"
+    return "Page"
+
+
 class ExtractorApi:
     def __init__(self) -> None:
         self._window: webview.Window | None = None
@@ -56,15 +69,23 @@ class ExtractorApi:
         except Exception:
             pass
 
-    def select_pdfs(self) -> list[str]:
+    def select_files(self) -> list[str]:
         if not self._window:
             return []
         result = self._window.create_file_dialog(
             webview.FileDialog.OPEN,
             allow_multiple=True,
-            file_types=("PDF Files (*.pdf)",),
+            file_types=(
+                "Supported Documents (*.pdf;*.docx;*.pptx)",
+                "PDF Files (*.pdf)",
+                "Word Documents (*.docx)",
+                "PowerPoint Presentations (*.pptx)",
+            ),
         )
         return list(result) if result else []
+
+    def select_pdfs(self) -> list[str]:
+        return self.select_files()
 
     def select_output_dir(self, initial_dir: str | None = None) -> str | None:
         if not self._window:
@@ -85,15 +106,22 @@ class ExtractorApi:
             os.startfile(path)
 
     def start_extraction(
-        self, pdf_paths: list[str], custom_output_dir: str | None = None
+        self,
+        file_paths: list[str],
+        custom_output_dir: str | None = None,
+        extract_shapes: bool = True,
     ) -> bool:
         valid_paths = [
             Path(p)
-            for p in pdf_paths
-            if Path(p).is_file() and Path(p).suffix.lower() == ".pdf"
+            for p in file_paths
+            if Path(p).is_file()
+            and Path(p).suffix.lower() in SUPPORTED_EXTENSIONS
         ]
         if not valid_paths:
-            self._emit("onError", "No valid PDF files were provided.")
+            self._emit(
+                "onError",
+                "No valid PDF, DOCX, or PPTX files were provided.",
+            )
             return False
 
         with self._lock:
@@ -103,34 +131,49 @@ class ExtractorApi:
 
         threading.Thread(
             target=self._run_batch,
-            args=(valid_paths, Path(custom_output_dir) if custom_output_dir else None),
+            args=(
+                valid_paths,
+                Path(custom_output_dir) if custom_output_dir else None,
+                bool(extract_shapes),
+            ),
             daemon=True,
         ).start()
         return True
 
     def _run_batch(
-        self, pdf_paths: list[Path], custom_output_dir: Path | None
+        self,
+        file_paths: list[Path],
+        custom_output_dir: Path | None,
+        extract_shapes: bool,
     ) -> None:
         total_extracted = 0
         last_output_dir: Path | None = None
-        total_files = len(pdf_paths)
+        total_files = len(file_paths)
 
         try:
-            for file_idx, pdf_path in enumerate(pdf_paths, start=1):
+            for file_idx, doc_path in enumerate(file_paths, start=1):
                 if custom_output_dir:
                     output_dir = (
-                        custom_output_dir / pdf_path.stem.strip()
+                        custom_output_dir / doc_path.stem.strip()
                         if total_files > 1
                         else custom_output_dir
                     )
                 else:
-                    output_dir = pdf_path.parent / pdf_path.stem.strip()
+                    output_dir = doc_path.parent / doc_path.stem.strip()
 
                 last_output_dir = output_dir
-                self._emit("onLog", f"--- {pdf_path.name} -> {output_dir}")
+                unit_label = _unit_label_for(doc_path)
+                self._emit("onLog", f"--- {doc_path.name} -> {output_dir}")
 
-                def on_progress(page: int, total: int, idx: int = file_idx) -> None:
-                    self._emit("onProgress", page, total, idx, total_files)
+                def on_progress(
+                    current: int,
+                    total: int,
+                    idx: int = file_idx,
+                    label: str = unit_label,
+                ) -> None:
+                    self._emit(
+                        "onProgress", current, total, idx, total_files, label
+                    )
 
                 def on_image(record: ExtractedImage) -> None:
                     thumb = _make_thumbnail_data_uri(record.path)
@@ -144,13 +187,15 @@ class ExtractorApi:
                             "height": record.height,
                             "ext": record.ext,
                             "size_bytes": record.size_bytes,
+                            "source_kind": record.source_kind,
                             "thumb": thumb,
                         },
                     )
 
-                saved = extract_images(
-                    pdf_path,
+                saved = extract_document_images(
+                    doc_path,
                     output_dir,
+                    extract_shapes=extract_shapes,
                     log_fn=lambda msg: self._emit("onLog", msg),
                     progress_fn=on_progress,
                     on_image_fn=on_image,
@@ -158,7 +203,7 @@ class ExtractorApi:
                 total_extracted += len(saved)
                 self._emit(
                     "onLog",
-                    f"Completed {pdf_path.name}: {len(saved)} image(s).\n",
+                    f"Completed {doc_path.name}: {len(saved)} image(s).\n",
                 )
 
             self._emit(
@@ -177,16 +222,16 @@ def _bind_drop_handler(window: webview.Window, api: ExtractorApi) -> None:
     def on_drop(event: dict) -> None:
         api._emit("onDropState", False)
         files = (event.get("dataTransfer") or {}).get("files") or []
-        pdf_paths = [
+        doc_paths = [
             f["pywebviewFullPath"]
             for f in files
             if f.get("pywebviewFullPath")
-            and Path(f["pywebviewFullPath"]).suffix.lower() == ".pdf"
+            and Path(f["pywebviewFullPath"]).suffix.lower() in SUPPORTED_EXTENSIONS
         ]
-        if pdf_paths:
-            window.evaluate_js(f"startExtraction({json.dumps(pdf_paths)})")
+        if doc_paths:
+            window.evaluate_js(f"startExtraction({json.dumps(doc_paths)})")
         elif files:
-            api._emit("onLog", "Ignored non-PDF dropped item(s).")
+            api._emit("onLog", "Ignored unsupported dropped item(s).")
 
     window.dom.document.events.drop += DOMEventHandler(
         on_drop, prevent_default=True, stop_propagation=True
@@ -196,11 +241,11 @@ def _bind_drop_handler(window: webview.Window, api: ExtractorApi) -> None:
 def main() -> None:
     api = ExtractorApi()
     window = webview.create_window(
-        "PDF Image Extractor",
+        "Document Image Extractor",
         str(UI_HTML),
         js_api=api,
-        width=840,
-        height=640,
+        width=860,
+        height=660,
         min_size=(620, 480),
     )
     api.attach_window(window)

@@ -15,6 +15,7 @@ const tabGrid = document.getElementById("tabGrid");
 const tabLog = document.getElementById("tabLog");
 const panelGrid = document.getElementById("panelGrid");
 const panelLog = document.getElementById("panelLog");
+const extractShapesToggle = document.getElementById("extractShapesToggle");
 
 let customOutputDir = null;
 let lastOutputDir = null;
@@ -80,6 +81,11 @@ function addImageCard(item) {
     img.alt = item.name;
     img.loading = "lazy";
     thumbWrap.appendChild(img);
+  } else {
+    const fallback = document.createElement("span");
+    fallback.className = "thumb-fallback";
+    fallback.textContent = (item.ext || "FILE").toUpperCase();
+    thumbWrap.appendChild(fallback);
   }
 
   const meta = document.createElement("div");
@@ -91,7 +97,9 @@ function addImageCard(item) {
 
   const details = document.createElement("div");
   details.className = "image-details";
-  details.textContent = `${item.width}×${item.height} · ${item.ext.toUpperCase()} · ${formatBytes(item.size_bytes)}`;
+  const dims = item.width && item.height ? `${item.width}×${item.height} · ` : "";
+  const kindSuffix = item.source_kind === "shape" ? " · Shape" : "";
+  details.textContent = `${dims}${item.ext.toUpperCase()} · ${formatBytes(item.size_bytes)}${kindSuffix}`;
 
   meta.append(name, details);
   card.append(thumbWrap, meta);
@@ -111,17 +119,18 @@ function switchTab(target) {
 tabGrid.addEventListener("click", () => switchTab("grid"));
 tabLog.addEventListener("click", () => switchTab("log"));
 
-async function startExtraction(pdfPaths) {
-  if (isBusy || !pdfPaths || pdfPaths.length === 0) return;
+async function startExtraction(filePaths) {
+  if (isBusy || !filePaths || filePaths.length === 0) return;
   setBusy(true);
   openFolderBtn.disabled = true;
-  setStatus(`Starting (${pdfPaths.length} file${pdfPaths.length > 1 ? "s" : ""})…`);
-  await window.pywebview.api.start_extraction(pdfPaths, customOutputDir);
+  setStatus(`Starting (${filePaths.length} file${filePaths.length > 1 ? "s" : ""})…`);
+  const extractShapes = Boolean(extractShapesToggle?.checked ?? true);
+  await window.pywebview.api.start_extraction(filePaths, customOutputDir, extractShapes);
 }
 
 selectBtn.addEventListener("click", async () => {
   if (isBusy) return;
-  const paths = await window.pywebview.api.select_pdfs();
+  const paths = await window.pywebview.api.select_files();
   if (paths && paths.length > 0) {
     await startExtraction(paths);
   }
@@ -163,8 +172,8 @@ chooseOutputBtn.addEventListener("click", async () => {
 resetOutputBtn.addEventListener("click", () => {
   if (isBusy) return;
   customOutputDir = null;
-  outputPathText.textContent = "Auto (folder next to each PDF)";
-  outputPathText.title = "Auto: creates a folder next to each PDF";
+  outputPathText.textContent = "Auto (folder next to each file)";
+  outputPathText.title = "Auto: creates a folder next to each file";
   resetOutputBtn.hidden = true;
 });
 
@@ -180,7 +189,7 @@ clearBtn.addEventListener("click", () => {
   imageGrid.replaceChildren();
   imageGrid.hidden = true;
   emptyState.hidden = false;
-  logOutput.textContent = "Waiting for PDF input…";
+  logOutput.textContent = "Waiting for document input…";
   hasLogEntries = false;
   clearBtn.hidden = true;
   progressBar.value = 0;
@@ -190,13 +199,14 @@ clearBtn.addEventListener("click", () => {
 
 // Events pushed from Python backend
 window.appEvents = {
-  onProgress(page, total, fileIndex, totalFiles) {
-    const overallMax = totalFiles * total || 100;
-    const overallValue = (fileIndex - 1) * total + page;
+  onProgress(page, total, fileIndex, totalFiles, unitLabel = "Page") {
+    const safeTotal = total || 1;
+    const overallMax = totalFiles * safeTotal || 100;
+    const overallValue = (fileIndex - 1) * safeTotal + page;
     progressBar.max = overallMax;
     progressBar.value = overallValue;
     const filePrefix = totalFiles > 1 ? `File ${fileIndex}/${totalFiles} · ` : "";
-    setStatus(`${filePrefix}Page ${page}/${total} · ${extractedCount} image${extractedCount === 1 ? "" : "s"}`);
+    setStatus(`${filePrefix}${unitLabel} ${page}/${safeTotal} · ${extractedCount} image${extractedCount === 1 ? "" : "s"}`);
   },
   onImage(item) {
     addImageCard(item);
