@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+*$py.class
+extracted_images/
+*.pdf
+.venv/
+venv/

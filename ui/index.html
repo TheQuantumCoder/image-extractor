@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PDF Image Extractor</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <rect x="8" y="12" width="8" height="6" rx="1" />
+            <circle cx="10.5" cy="14.5" r="0.75" fill="currentColor" stroke="none" />
+          </svg>
+          <h1>PDF Image Extractor</h1>
+        </div>
+
+        <div class="topbar-actions">
+          <button id="selectBtn" class="btn btn-primary" type="button">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10 3v10m0-10L6.5 6.5M10 3l3.5 3.5" />
+              <path d="M3 13.5v2A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5v-2" />
+            </svg>
+            Select PDFs
+          </button>
+          <button id="openFolderBtn" class="btn btn-secondary" type="button" disabled>
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2.5 5.5A1.5 1.5 0 0 1 4 4h4l1.5 2H16a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5v-9z" />
+            </svg>
+            Open Folder
+          </button>
+        </div>
+      </header>
+
+      <section class="controls-bar" aria-label="Extraction settings and drop target">
+        <div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="Drop PDF files here or click to select">
+          <svg class="drop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+          <div class="drop-copy">
+            <strong>Drop one or more PDF files here</strong>
+            <span>Embedded images are extracted at original resolution with alpha masks preserved.</span>
+          </div>
+        </div>
+
+        <div class="output-row">
+          <span class="output-label">Output folder</span>
+          <code id="outputPathText" class="output-path" title="Auto: creates a folder next to each PDF">Auto (folder next to each PDF)</code>
+          <div class="output-buttons">
+            <button id="chooseOutputBtn" class="btn btn-ghost btn-sm" type="button">Choose…</button>
+            <button id="resetOutputBtn" class="btn btn-ghost btn-sm" type="button" hidden>Reset</button>
+          </div>
+        </div>
+
+        <div class="progress-row">
+          <progress id="progressBar" max="100" value="0" aria-label="Extraction progress"></progress>
+          <div id="statusText" class="status-text" role="status" aria-live="polite">Ready</div>
+        </div>
+      </section>
+
+      <main class="workspace">
+        <div class="workspace-header">
+          <div class="tabs" role="tablist" aria-label="Output views">
+            <button id="tabGrid" class="tab is-active" type="button" role="tab" aria-selected="true" aria-controls="panelGrid">
+              Images <span id="imageCountBadge" class="count-pill">0</span>
+            </button>
+            <button id="tabLog" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panelLog">
+              Activity Log
+            </button>
+          </div>
+          <button id="clearBtn" class="btn btn-ghost btn-sm" type="button" hidden>Clear</button>
+        </div>
+
+        <section id="panelGrid" class="panel" role="tabpanel" aria-labelledby="tabGrid">
+          <div id="emptyState" class="empty-state">
+            <p class="empty-title">No images extracted yet</p>
+            <p class="empty-hint">Drop a PDF above or click <strong>Select PDFs</strong> to begin. Extracted images will appear here for quick preview.</p>
+          </div>
+          <div id="imageGrid" class="image-grid" hidden></div>
+        </section>
+
+        <section id="panelLog" class="panel" role="tabpanel" aria-labelledby="tabLog" hidden>
+          <pre id="logOutput" class="log-output">Waiting for PDF input…</pre>
+        </section>
+      </main>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
