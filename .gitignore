@@ -5,3 +5,9 @@ extracted_images/
 *.pdf
 .venv/
 venv/
+.pytest_cache/
+.DS_Store
+Thumbs.db
+dist/
+build/
+*.egg-info/

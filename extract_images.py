@@ -11,7 +11,6 @@ from extractors import (
     extract_word_shapes,
 )
 
-DEFAULT_PDF = "Mountain Passes Practice Sheet by Sudarshan Gurjar .pdf"
 SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".pptx"}
 
 
@@ -93,8 +92,8 @@ def main() -> None:
     )
     parser.add_argument(
         "files",
-        nargs="*",
-        help="Paths to .pdf, .docx, or .pptx files (defaults to sample PDF).",
+        nargs="+",
+        help="Paths to .pdf, .docx, or .pptx files.",
     )
     parser.add_argument(
         "--no-shapes",
@@ -108,7 +107,7 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    doc_args = args.files if args.files else [DEFAULT_PDF]
+    doc_args = args.files
     exit_code = 0
 
     for doc_arg in doc_args:

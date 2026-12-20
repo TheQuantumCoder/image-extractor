@@ -79,3 +79,13 @@ Optional flags for `.docx` files:
     ├── styles.css          # Styling
     └── app.js              # Frontend event & UI handling
 ```
+
+## Running Tests
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+## License
+
+Released under the [MIT License](LICENSE).
